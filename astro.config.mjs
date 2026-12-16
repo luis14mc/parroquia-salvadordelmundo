@@ -15,5 +15,8 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
-  integrations: [icon(), sitemap()],
+  integrations: [icon(), sitemap({
+    // Rutas ocultas / privadas fuera del sitemap
+    filter: (page) => !/\/(admin|estadisticas-vaticano)(\/|$)/.test(new URL(page).pathname),
+  })],
 });

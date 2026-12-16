@@ -4,11 +4,13 @@ import { siteConfig } from '../config/site';
 interface Props {
 	title: string;
 	description?: string;
+	noindex?: boolean;
 }
 
 const { 
 	title, 
-	description = siteConfig.description
+	description = siteConfig.description,
+	noindex = false,
 } = Astro.props;
 
 const fullTitle = title.includes(siteConfig.shortName) ? title : `${title} | ${siteConfig.name}`;
@@ -23,7 +25,7 @@ const canonicalUrl = new URL(Astro.url.pathname, siteConfig.url);
 <meta name="generator" content={Astro.generator} />
 <meta name="theme-color" content="#61002d" />
 <meta name="application-name" content={siteConfig.shortName} />
-<meta name="robots" content="index, follow, max-snippet:150, max-image-preview:large" />
+<meta name="robots" content={noindex ? "noindex, nofollow, noarchive" : "index, follow, max-snippet:150, max-image-preview:large"} />
 
 <!-- Primary Meta Tags -->
 <title>{fullTitle}</title>

@@ -9,9 +9,11 @@ import { siteConfig } from '../config/site';
 interface Props {
 	title: string;
 	description?: string;
+	/** Página oculta: sin menú, sin footer y no indexable. */
+	hidden?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, hidden = false } = Astro.props;
 
 const structuredData = {
 	"@context": "https://schema.org",
@@ -54,7 +56,7 @@ const structuredData = {
 <!doctype html>
 <html lang="es">
 	<head>
-		<SEO title={title} description={description} />
+		<SEO title={title} description={description} noindex={hidden} />
 		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
 	</head>
 	<body class="overflow-x-hidden">
@@ -63,13 +65,13 @@ const structuredData = {
 			Ir al contenido principal
 		</a>
 
-		<Navbar />
+		{!hidden && <Navbar />}
 
 		<main id="main-content" class="min-h-screen">
 			<slot />
 		</main>
 
-		<Footer />
+		{!hidden && <Footer />}
 
 		<!-- WhatsApp FAB — Elevated con glow -->
 		<a

@@ -1,0 +1,199 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { Icon } from 'astro-icon/components';
+import { defaultReportYear } from '../../lib/estadisticasVaticano';
+
+export const prerender = false;
+const anio = defaultReportYear();
+---
+
+<Layout title="Estadísticas Vaticano — Panel" description="Dashboard de estadísticas parroquiales para el Vaticano." hidden>
+  <section class="bg-primary text-on-primary">
+    <div class="mx-auto max-w-[1280px] px-6 py-10 md:py-14">
+      <a href="/admin/inscripciones" class="inline-flex items-center gap-2 font-label text-xs font-bold uppercase tracking-widest text-secondary-fixed hover:underline">
+        <Icon name="lucide:arrow-left" class="h-4 w-4" /> Panel de inscripciones
+      </a>
+      <h1 class="mt-4 font-display text-3xl md:text-5xl font-bold leading-[1.05] tracking-tight">
+        Estadísticas para el <span class="italic font-medium text-secondary-fixed">Vaticano</span>
+      </h1>
+      <p class="mt-3 font-body text-base text-on-primary/80">Totales sumados de todas las parroquias que respondieron.</p>
+    </div>
+  </section>
+
+  <section class="bg-surface py-10">
+    <div class="mx-auto max-w-[1280px] px-6 space-y-8">
+
+      <!-- Controles -->
+      <div class="flex flex-wrap items-end gap-4">
+        <div>
+          <label for="anio" class="mb-2 block font-label text-xs font-bold uppercase tracking-wider text-on-surface">Año</label>
+          <select id="anio" class="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 font-body text-sm"><option value={anio}>{anio}</option></select>
+        </div>
+        <div>
+          <label for="meta" class="mb-2 block font-label text-xs font-bold uppercase tracking-wider text-on-surface">Parroquias esperadas</label>
+          <input id="meta" type="number" min="1" value="64" class="w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 font-body text-sm" />
+        </div>
+        <div class="flex flex-wrap gap-3 ml-auto">
+          <button id="copy-link" type="button" class="inline-flex items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3 font-label text-xs font-bold uppercase tracking-widest text-on-surface hover:bg-surface-container-low">
+            <Icon name="lucide:link" class="h-4 w-4" /><span>Copiar enlace del formulario</span>
+          </button>
+          <button id="download-btn" type="button" class="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 font-label text-xs font-bold uppercase tracking-widest text-on-primary hover:bg-primary-container disabled:opacity-50">
+            <Icon name="lucide:download" class="h-4 w-4" /><span>Descargar Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="error-box" class="hidden rounded-xl border border-red-700/20 bg-red-50 p-4 font-body text-sm text-red-800"></div>
+
+      <!-- KPIs -->
+      <div id="kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-outline-variant/30 border border-outline-variant/30 rounded-xl overflow-hidden"></div>
+
+      <!-- Avance -->
+      <div class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6">
+        <div class="flex items-center justify-between font-label text-xs font-bold uppercase tracking-wider">
+          <span class="text-on-surface">Avance de respuestas</span><span id="avance-txt" class="text-secondary">0 / 64</span>
+        </div>
+        <div class="mt-3 h-3 rounded-full bg-surface-container-low overflow-hidden"><div id="avance-bar" class="h-full bg-primary transition-all" style="width:0%"></div></div>
+      </div>
+
+      <!-- Secciones -->
+      <div id="secciones" class="grid gap-6 md:grid-cols-2"></div>
+
+      <!-- Detalle -->
+      <div class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden">
+        <div class="border-b border-outline-variant/30 p-6">
+          <span class="font-label text-xs font-bold uppercase tracking-[0.25em] text-secondary">Detalle</span>
+          <h2 class="mt-1 font-display text-2xl font-bold text-primary">Parroquias que respondieron</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-surface-container-low border-b border-outline-variant/30"><tr id="det-head"></tr></thead>
+            <tbody id="det-body" class="divide-y divide-outline-variant/30"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  type Item = { key: string; label: string; sub?: boolean; valor: number };
+  type Seccion = { id: string; titulo: string; items: Item[]; total: number | null };
+  type Row = { parish_name: string; responsible_name: string; contact_phone: string | null; population: number; pct_catholic: string; data: Record<string, number>; submissions: number; updated_at: string };
+  type Stats = { ok: boolean; error?: string; anio: number; anios: number[]; parroquias: number; poblacion: number; pctCatolicosPonderado: number | null; secciones: Seccion[]; rows: Row[] };
+
+  const SESSION_KEY = 'adminBasicAuth';
+  const credentials = sessionStorage.getItem(SESSION_KEY);
+  if (!credentials) window.location.replace('/admin');
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const fmt = (n: number) => Number(n || 0).toLocaleString('es-HN');
+  const anioSel = $<HTMLSelectElement>('#anio');
+  const metaInput = $<HTMLInputElement>('#meta');
+  let last: Stats | null = null;
+
+  async function authFetch(url: string) {
+    const res = await fetch(url, { headers: { Authorization: `Basic ${credentials}` }, cache: 'no-store' });
+    if (res.status === 401) { sessionStorage.removeItem(SESSION_KEY); window.location.replace('/admin'); throw new Error('401'); }
+    return res;
+  }
+
+  function kpi(label: string, value: string, sub = '') {
+    return `<div class="bg-surface-container-lowest p-6"><p class="font-label text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">${label}</p><p class="mt-2 font-display text-3xl font-bold text-primary tabular-nums">${value}</p>${sub ? `<p class="mt-1 font-body text-xs text-on-surface-variant">${sub}</p>` : ''}</div>`;
+  }
+
+  function render(d: Stats) {
+    const meta = Number(metaInput.value) || 0;
+    const total = (id: string) => d.secciones.find((s) => s.id === id);
+    const bau = total('bautismos')?.total ?? 0;
+    const mat = total('matrimonios')?.total ?? 0;
+    $('#kpis').innerHTML =
+      kpi('Parroquias', `${d.parroquias}`, meta ? `Faltan ${Math.max(0, meta - d.parroquias)} de ${meta}` : '') +
+      kpi('Población', fmt(d.poblacion), d.pctCatolicosPonderado !== null ? `${d.pctCatolicosPonderado}% católicos (ponderado)` : '') +
+      kpi('Bautismos', fmt(bau)) +
+      kpi('Matrimonios', fmt(mat));
+
+    const pct = meta ? Math.min(100, (d.parroquias / meta) * 100) : 0;
+    $('#avance-bar').style.width = `${pct}%`;
+    $('#avance-txt').textContent = `${d.parroquias} / ${meta}`;
+
+    $('#secciones').innerHTML = d.secciones.map((s) => {
+      const max = Math.max(1, ...s.items.map((i) => i.valor));
+      const bars = s.items.length > 1;
+      return `<article class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6">
+        <h3 class="font-display text-lg font-bold text-primary mb-4">${esc(s.titulo)}</h3>
+        <div class="space-y-3">${s.items.map((i) => `
+          <div>
+            <div class="flex justify-between gap-3 font-body text-sm ${i.sub ? 'pl-4 text-on-surface-variant' : 'text-on-surface'}"><span class="break-words">${esc(i.label)}</span><span class="tabular-nums font-bold">${fmt(i.valor)}</span></div>
+            ${bars ? `<div class="mt-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full ${i.sub ? 'bg-secondary/60' : 'bg-secondary'}" style="width:${(i.valor / max) * 100}%"></div></div>` : ''}
+          </div>`).join('')}
+        </div>
+        ${s.total !== null ? `<div class="mt-4 flex justify-between border-t-2 border-outline-variant/40 pt-3 font-label text-sm font-bold uppercase tracking-wider text-primary"><span>Total</span><span class="tabular-nums">${fmt(s.total)}</span></div>` : ''}
+      </article>`;
+    }).join('');
+
+    const cols = ['Parroquia', 'Responsable', 'Teléfono', 'Población', 'Bautismos', 'Confirm.', '1ª Com.', 'Matrim.', 'Envíos', 'Actualizado'];
+    $('#det-head').innerHTML = cols.map((c) => `<th class="px-5 py-3.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface">${c}</th>`).join('');
+    const sum = (r: Row, ks: string[]) => ks.reduce((a, k) => a + (Number(r.data?.[k]) || 0), 0);
+    $('#det-body').innerHTML = d.rows.length
+      ? d.rows.map((r) => `<tr class="hover:bg-surface">
+          <td class="px-5 py-3 font-bold text-on-surface break-words">${esc(r.parish_name)}</td>
+          <td class="px-5 py-3">${esc(r.responsible_name)}</td>
+          <td class="px-5 py-3">${esc(r.contact_phone ?? '—')}</td>
+          <td class="px-5 py-3 tabular-nums">${fmt(r.population)}</td>
+          <td class="px-5 py-3 tabular-nums">${fmt(sum(r, ['bau_0_1', 'bau_1_7', 'bau_mayor_7']))}</td>
+          <td class="px-5 py-3 tabular-nums">${fmt(r.data?.confirmaciones)}</td>
+          <td class="px-5 py-3 tabular-nums">${fmt(r.data?.primeras_comuniones)}</td>
+          <td class="px-5 py-3 tabular-nums">${fmt(sum(r, ['mat_catolicos', 'mat_mixtos', 'mat_no_bautizado']))}</td>
+          <td class="px-5 py-3 tabular-nums">${r.submissions}</td>
+          <td class="px-5 py-3">${esc(String(r.updated_at).split('T')[0])}</td></tr>`).join('')
+      : `<tr><td colspan="${cols.length}" class="px-5 py-10 text-center text-on-surface-variant">Aún no hay respuestas para ${d.anio}.</td></tr>`;
+  }
+
+  async function load() {
+    $('#error-box').classList.add('hidden');
+    try {
+      const res = await authFetch(`/api/admin/estadisticas-vaticano?anio=${encodeURIComponent(anioSel.value)}`);
+      const d = (await res.json()) as Stats;
+      if (!d.ok) throw new Error(d.error);
+      const years = Array.from(new Set([Number(anioSel.value), ...d.anios])).sort((a, b) => b - a);
+      const cur = anioSel.value;
+      anioSel.innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      anioSel.value = cur;
+      last = d;
+      render(d);
+    } catch (e) {
+      if ((e as Error).message === '401') return;
+      $('#error-box').textContent = 'No se pudieron cargar las estadísticas.';
+      $('#error-box').classList.remove('hidden');
+    }
+  }
+
+  anioSel.addEventListener('change', load);
+  metaInput.addEventListener('input', () => last && render(last));
+
+  $('#copy-link').addEventListener('click', async () => {
+    const label = $('#copy-link').querySelector('span')!;
+    try { await navigator.clipboard.writeText(`${location.origin}/estadisticas-vaticano`); label.textContent = '¡Copiado!'; }
+    catch { label.textContent = `${location.origin}/estadisticas-vaticano`; }
+    setTimeout(() => (label.textContent = 'Copiar enlace del formulario'), 2500);
+  });
+
+  $('#download-btn').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('#download-btn');
+    btn.disabled = true;
+    try {
+      const res = await authFetch(`/api/admin/excel/estadisticas-vaticano?anio=${encodeURIComponent(anioSel.value)}`);
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      const a = Object.assign(document.createElement('a'), { href: url, download: `estadisticas-vaticano-${anioSel.value}.xlsx` });
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch {
+      $('#error-box').textContent = 'No se pudo descargar el archivo.';
+      $('#error-box').classList.remove('hidden');
+    } finally { btn.disabled = false; }
+  });
+
+  load();
+</script>
