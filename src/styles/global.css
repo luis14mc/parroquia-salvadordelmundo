@@ -155,3 +155,34 @@
     transition: transform 0.3s ease, border-color 0.3s ease;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Tema Arquidiócesis de Tegucigalpa (escudo arquidiocesano)
+   Se aplica solo dentro de .arq (formularios/paneles de la curia)
+   ───────────────────────────────────────────────────────────── */
+.arq {
+  --arq-azul: #26348b;
+  --arq-azul-osc: #1a2465;
+  --arq-rojo: #d7192d;
+  --arq-oro: #f4c430;
+  --arq-oro-claro: #fff4d1;
+
+  --color-primary: var(--arq-azul);
+  --color-primary-container: var(--arq-azul-osc);
+  --color-on-primary: #ffffff;
+  --color-secondary: #b0841a;
+  --color-secondary-fixed: var(--arq-oro);
+  --color-surface: #f6f7fb;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #eef0f8;
+  --color-on-surface-variant: #4a4f66;
+  --color-outline-variant: #cdd2e6;
+  background: var(--color-surface);
+}
+.arq .arq-franja {
+  height: 6px;
+  background: linear-gradient(90deg, var(--arq-oro) 0 33%, #ffffff 33% 34%, var(--arq-rojo) 34% 66%, #ffffff 66% 67%, var(--arq-azul) 67%);
+}
+.arq .text-arq-rojo { color: var(--arq-rojo); }
+.arq .bg-arq-rojo { background: var(--arq-rojo); }
+.arq .bg-arq-oro-claro { background: var(--arq-oro-claro); }

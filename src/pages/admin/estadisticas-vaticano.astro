@@ -2,21 +2,32 @@
 import Layout from '../../layouts/Layout.astro';
 import { Icon } from 'astro-icon/components';
 import { defaultReportYear } from '../../lib/estadisticasVaticano';
+import { arquidiocesis } from '../../config/arquidiocesis';
 
 export const prerender = false;
 const anio = defaultReportYear();
 ---
 
-<Layout title="Estadísticas Vaticano — Panel" description="Dashboard de estadísticas parroquiales para el Vaticano." hidden>
+<Layout title="Estadísticas Vaticano — Panel" fullTitle={`Estadísticas Vaticano — Panel | ${arquidiocesis.name}`} description="Dashboard de estadísticas para el Vaticano." brand={{ name: arquidiocesis.name, logo: arquidiocesis.logo }} hidden>
+<div class="arq">
+  <div class="arq-franja"></div>
   <section class="bg-primary text-on-primary">
     <div class="mx-auto max-w-[1280px] px-6 py-10 md:py-14">
       <a href="/admin/inscripciones" class="inline-flex items-center gap-2 font-label text-xs font-bold uppercase tracking-widest text-secondary-fixed hover:underline">
         <Icon name="lucide:arrow-left" class="h-4 w-4" /> Panel de inscripciones
       </a>
-      <h1 class="mt-4 font-display text-3xl md:text-5xl font-bold leading-[1.05] tracking-tight">
-        Estadísticas para el <span class="italic font-medium text-secondary-fixed">Vaticano</span>
-      </h1>
-      <p class="mt-3 font-body text-base text-on-primary/80">Totales sumados de todas las parroquias que respondieron.</p>
+      <div class="mt-6 flex flex-col sm:flex-row items-start sm:items-center gap-6">
+        <div class="shrink-0 rounded-2xl bg-white p-3 shadow-lg">
+          <img src={arquidiocesis.logo} alt={`Escudo de la ${arquidiocesis.name}`} width="88" height="111" class="h-24 w-auto" />
+        </div>
+        <div>
+          <p class="font-label text-xs font-bold uppercase tracking-[0.3em] text-secondary-fixed">{arquidiocesis.name}</p>
+          <h1 class="mt-2 font-display text-3xl md:text-5xl font-bold leading-[1.05] tracking-tight">
+            Estadísticas para el <span class="italic font-medium text-secondary-fixed">Vaticano</span>
+          </h1>
+          <p class="mt-3 font-body text-base text-on-primary/80">Totales arquidiocesanos sumados de todas las parroquias que respondieron.</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -31,7 +42,7 @@ const anio = defaultReportYear();
         </div>
         <div>
           <label for="meta" class="mb-2 block font-label text-xs font-bold uppercase tracking-wider text-on-surface">Parroquias esperadas</label>
-          <input id="meta" type="number" min="1" value="64" class="w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 font-body text-sm" />
+          <input id="meta" type="number" min="1" value={arquidiocesis.totalParroquias} class="w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 font-body text-sm" />
         </div>
         <div class="flex flex-wrap gap-3 ml-auto">
           <button id="copy-link" type="button" class="inline-flex items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3 font-label text-xs font-bold uppercase tracking-widest text-on-surface hover:bg-surface-container-low">
@@ -74,12 +85,14 @@ const anio = defaultReportYear();
       </div>
     </div>
   </section>
+  <div class="arq-franja"></div>
+</div>
 </Layout>
 
 <script>
   type Item = { key: string; label: string; sub?: boolean; valor: number };
   type Seccion = { id: string; titulo: string; items: Item[]; total: number | null };
-  type Row = { parish_name: string; responsible_name: string; contact_phone: string | null; population: number; pct_catholic: string; data: Record<string, number>; submissions: number; updated_at: string };
+  type Row = { id: string; parish_name: string; responsible_name: string; contact_phone: string | null; population: number; pct_catholic: string; data: Record<string, number>; submissions: number; created_at?: string; updated_at: string };
   type Stats = { ok: boolean; error?: string; anio: number; anios: number[]; parroquias: number; poblacion: number; pctCatolicosPonderado: number | null; secciones: Seccion[]; rows: Row[] };
 
   const SESSION_KEY = 'adminBasicAuth';
@@ -133,7 +146,7 @@ const anio = defaultReportYear();
       </article>`;
     }).join('');
 
-    const cols = ['Parroquia', 'Responsable', 'Teléfono', 'Población', 'Bautismos', 'Confirm.', '1ª Com.', 'Matrim.', 'Envíos', 'Actualizado'];
+    const cols = ['Parroquia', 'Responsable', 'Teléfono', 'Población', 'Bautismos', 'Confirm.', '1ª Com.', 'Matrim.', 'Enviado', ''];
     $('#det-head').innerHTML = cols.map((c) => `<th class="px-5 py-3.5 font-label text-[10px] font-bold uppercase tracking-wider text-on-surface">${c}</th>`).join('');
     const sum = (r: Row, ks: string[]) => ks.reduce((a, k) => a + (Number(r.data?.[k]) || 0), 0);
     $('#det-body').innerHTML = d.rows.length
@@ -146,8 +159,8 @@ const anio = defaultReportYear();
           <td class="px-5 py-3 tabular-nums">${fmt(r.data?.confirmaciones)}</td>
           <td class="px-5 py-3 tabular-nums">${fmt(r.data?.primeras_comuniones)}</td>
           <td class="px-5 py-3 tabular-nums">${fmt(sum(r, ['mat_catolicos', 'mat_mixtos', 'mat_no_bautizado']))}</td>
-          <td class="px-5 py-3 tabular-nums">${r.submissions}</td>
-          <td class="px-5 py-3">${esc(String(r.updated_at).split('T')[0])}</td></tr>`).join('')
+          <td class="px-5 py-3">${esc(String(r.created_at ?? r.updated_at).split('T')[0])}</td>
+          <td class="px-5 py-3 text-right"><button type="button" data-del="${esc(r.id)}" data-name="${esc(r.parish_name)}" class="rounded-lg border border-red-700/30 px-3 py-1.5 font-label text-[10px] font-bold uppercase tracking-wider text-red-800 hover:bg-red-50">Permitir reenvío</button></td></tr>`).join('')
       : `<tr><td colspan="${cols.length}" class="px-5 py-10 text-center text-on-surface-variant">Aún no hay respuestas para ${d.anio}.</td></tr>`;
   }
 
@@ -169,6 +182,24 @@ const anio = defaultReportYear();
       $('#error-box').classList.remove('hidden');
     }
   }
+
+  $('#det-body').addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-del]');
+    if (!btn) return;
+    const name = btn.dataset.name ?? '';
+    if (!confirm(`¿Eliminar el envío de "${name}"?\n\nSus datos se borrarán y la parroquia podrá llenar el formulario de nuevo. Esta acción no se puede deshacer.`)) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/estadisticas-vaticano/${encodeURIComponent(btn.dataset.del!)}`, { method: 'DELETE', headers: { Authorization: `Basic ${credentials}`, 'Content-Type': 'application/json' } });
+      if (res.status === 401) { sessionStorage.removeItem(SESSION_KEY); window.location.replace('/admin'); return; }
+      if (!res.ok) throw new Error();
+      await load();
+    } catch {
+      btn.disabled = false;
+      $('#error-box').textContent = 'No se pudo eliminar el envío.';
+      $('#error-box').classList.remove('hidden');
+    }
+  });
 
   anioSel.addEventListener('change', load);
   metaInput.addEventListener('input', () => last && render(last));

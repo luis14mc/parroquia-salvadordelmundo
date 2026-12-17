@@ -11,9 +11,12 @@ interface Props {
 	description?: string;
 	/** Página oculta: sin menú, sin footer y no indexable. */
 	hidden?: boolean;
+	/** Título completo exacto (sin "| Parroquia…"). */
+	fullTitle?: string;
+	brand?: { name: string; logo: string };
 }
 
-const { title, description, hidden = false } = Astro.props;
+const { title, description, hidden = false, fullTitle, brand } = Astro.props;
 
 const structuredData = {
 	"@context": "https://schema.org",
@@ -56,8 +59,8 @@ const structuredData = {
 <!doctype html>
 <html lang="es">
 	<head>
-		<SEO title={title} description={description} noindex={hidden} />
-		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+		<SEO title={title} description={description} noindex={hidden} fullTitleOverride={fullTitle} brand={brand} />
+		{!hidden && <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
 	</head>
 	<body class="overflow-x-hidden">
 		<!-- Skip to content — Accesibilidad -->
@@ -73,6 +76,7 @@ const structuredData = {
 
 		{!hidden && <Footer />}
 
+		{!hidden && (
 		<!-- WhatsApp FAB — Elevated con glow -->
 		<a
 			href={siteConfig.contact.whatsappLink}
@@ -90,6 +94,7 @@ const structuredData = {
 				</div>
 			</div>
 		</a>
+		)}
 
 		<script>
 			// Scroll Reveal Animation con soporte para stagger

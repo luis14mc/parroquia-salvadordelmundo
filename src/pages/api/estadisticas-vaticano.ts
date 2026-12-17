@@ -1,18 +1,36 @@
 import type { APIRoute } from "astro";
 import { query } from "../../lib/db";
 import { nullableText } from "../../lib/gymkanaSchema";
-import { parishSlug, vaticanStatsSchema } from "../../lib/estadisticasVaticano";
+import { parishFullName, parishSlug, vaticanStatsSchema } from "../../lib/estadisticasVaticano";
 
 export const prerender = false;
 
 const ACCESS_CODE = process.env.ESTADISTICAS_CODIGO ?? "";
+const DUPLICADO =
+  "Esta parroquia ya envió sus estadísticas para este año. Si necesita corregir datos, comuníquese con la Curia Arquidiocesana.";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
+
+/** Verificación en vivo: ¿ya existe "Parroquia - Lugar" para el año? */
+export const GET: APIRoute = async ({ url }) => {
+  const anio = Number(url.searchParams.get("anio"));
+  const parroquia = url.searchParams.get("parroquia") ?? "";
+  const lugar = url.searchParams.get("lugar") ?? "";
+  if (!anio || parroquia.trim().length < 3 || lugar.trim().length < 2) return json({ ok: true, existe: false });
+  const slug = parishSlug(parishFullName(parroquia, lugar));
+  try {
+    const r = await query(`SELECT 1 FROM vatican_statistics WHERE report_year = $1 AND parish_slug = $2`, [anio, slug]);
+    return json({ ok: true, existe: (r.rowCount ?? 0) > 0, nombre: parishFullName(parroquia, lugar) });
+  } catch (error) {
+    console.error("vatican_statistics check failed", error);
+    return json({ ok: false }, 500);
+  }
+};
 
 export const POST: APIRoute = async ({ request }) => {
   let body: unknown;
@@ -44,30 +62,23 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const slug = parishSlug(input.parroquia);
+  const nombre = parishFullName(input.parroquia, input.lugar);
+  const slug = parishSlug(nombre);
   if (!slug) return json({ ok: false, error: "Nombre de parroquia no válido." }, 400);
 
   try {
-    const result = await query<{ id: string; submissions: number }>(
+    // ON CONFLICT DO NOTHING: la restricción UNIQUE (año, parroquia) impide duplicados incluso con envíos simultáneos.
+    const result = await query<{ id: string }>(
       `INSERT INTO vatican_statistics (
         report_year, parish_slug, parish_name, responsible_name, contact_phone,
         population, pct_catholic, pct_non_catholic, data
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
-      ON CONFLICT (report_year, parish_slug) DO UPDATE SET
-        parish_name = EXCLUDED.parish_name,
-        responsible_name = EXCLUDED.responsible_name,
-        contact_phone = EXCLUDED.contact_phone,
-        population = EXCLUDED.population,
-        pct_catholic = EXCLUDED.pct_catholic,
-        pct_non_catholic = EXCLUDED.pct_non_catholic,
-        data = EXCLUDED.data,
-        submissions = vatican_statistics.submissions + 1,
-        updated_at = now()
-      RETURNING id, submissions`,
+      ON CONFLICT (report_year, parish_slug) DO NOTHING
+      RETURNING id`,
       [
         input.anio,
         slug,
-        input.parroquia,
+        nombre,
         input.responsable,
         nullableText(input.telefono),
         input.poblacion,
@@ -76,10 +87,12 @@ export const POST: APIRoute = async ({ request }) => {
         JSON.stringify(input.datos),
       ],
     );
-    const row = result.rows[0];
-    return json({ ok: true, id: row?.id, actualizado: (row?.submissions ?? 1) > 1 });
+    if (!result.rows[0]) {
+      return json({ ok: false, error: DUPLICADO, issues: [{ path: "parroquia", message: `"${nombre}" ya está registrada.` }] }, 409);
+    }
+    return json({ ok: true, id: result.rows[0].id, nombre });
   } catch (error) {
-    console.error("vatican_statistics upsert failed", error);
-    return json({ ok: false, error: "No se pudo guardar. Inténtelo nuevamente o comuníquese con la curia." }, 500);
+    console.error("vatican_statistics insert failed", error);
+    return json({ ok: false, error: "No se pudo guardar. Inténtelo nuevamente o comuníquese con la Curia Arquidiocesana." }, 500);
   }
 };

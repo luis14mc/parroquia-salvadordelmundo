@@ -2,11 +2,12 @@ import type { APIRoute } from "astro";
 import ExcelJS from "exceljs";
 import { defaultReportYear, statKeys, statLabels } from "../../../../lib/estadisticasVaticano";
 import { loadVaticanStats } from "../estadisticas-vaticano";
+import { arquidiocesis } from "../../../../config/arquidiocesis";
 
 export const prerender = false;
 
-const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF61002D" } };
-const SECTION_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3E9EC" } };
+const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF26348B" } };
+const SECTION_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF4D1" } };
 const BORDER: Partial<ExcelJS.Borders> = {
   top: { style: "thin", color: { argb: "FFE0E0E0" } },
   left: { style: "thin", color: { argb: "FFE0E0E0" } },
@@ -26,12 +27,13 @@ export const GET: APIRoute = async ({ url }) => {
   try {
     const stats = await loadVaticanStats(year);
     const wb = new ExcelJS.Workbook();
-    wb.creator = "Parroquia El Salvador del Mundo";
+    wb.creator = arquidiocesis.name;
     wb.created = new Date();
 
     // Hoja 1: totales con el mismo orden del formato oficial
     const res = wb.addWorksheet(`Totales ${year}`);
     res.columns = [{ width: 62 }, { width: 14 }];
+    res.addRow([arquidiocesis.name.toUpperCase()]).font = { bold: true, size: 14, color: { argb: "FF26348B" } };
     res.addRow([`Estadísticas para el Vaticano — 1 de enero al 31 de diciembre de ${year}`]).font = { bold: true, size: 13 };
     res.addRow([`Parroquias que respondieron: ${stats.parroquias}`]);
     res.addRow([]);
@@ -40,7 +42,7 @@ export const GET: APIRoute = async ({ url }) => {
     res.addRow(["Católicos (% ponderado por población)", stats.pctCatolicosPonderado ?? "—"]);
     for (const s of stats.secciones) {
       const h = res.addRow([s.titulo.toUpperCase()]);
-      h.font = { bold: true, color: { argb: "FF61002D" } };
+      h.font = { bold: true, color: { argb: "FF26348B" } };
       h.fill = SECTION_FILL;
       for (const i of s.items) res.addRow([`${i.sub ? "     • " : ""}${i.label}`, i.valor]);
       if (s.total !== null) res.addRow(["TOTAL", s.total]).font = { bold: true };

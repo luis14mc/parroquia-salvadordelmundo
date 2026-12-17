@@ -113,7 +113,13 @@ const pct = z.coerce.number().min(0, "No puede ser negativo.").max(100, "No pued
 
 export const vaticanStatsSchema = z.object({
   anio: z.coerce.number().int().min(2000).max(2100),
-  parroquia: z.string().trim().min(3, "Escriba el nombre de la parroquia.").max(200),
+  parroquia: z
+    .string()
+    .trim()
+    .min(3, "Escriba el nombre de la parroquia.")
+    .max(150)
+    .refine((v) => !v.includes(" - "), "Escriba el lugar en su propio campo, no junto al nombre."),
+  lugar: z.string().trim().min(2, "Escriba el lugar de la parroquia (colonia, aldea o municipio).").max(150),
   responsable: z.string().trim().min(3, "Escriba el nombre de quien llena el formulario.").max(200),
   telefono: z.string().trim().max(30).optional().or(z.literal("")),
   poblacion: count,
@@ -126,7 +132,13 @@ export const vaticanStatsSchema = z.object({
 
 export type VaticanStatsInput = z.infer<typeof vaticanStatsSchema>;
 
-/** Clave estable para evitar duplicados: mismo año + misma parroquia = se reemplaza. */
+/** Nombre oficial con formato "Parroquia - Lugar". Ej.: "Salvador del Mundo - Cerro Grande". */
+export function parishFullName(parroquia: string, lugar: string) {
+  const clean = (v: string) => v.trim().replace(/\s+/g, " ").replace(/^parroquia\s+/i, "");
+  return `${clean(parroquia)} - ${clean(lugar)}`;
+}
+
+/** Clave estable para detectar duplicados: ignora mayúsculas, tildes, espacios y palabras como "parroquia", "de", "el". */
 export function parishSlug(name: string) {
   return name
     .normalize("NFD")
