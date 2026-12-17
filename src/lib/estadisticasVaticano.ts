@@ -18,12 +18,14 @@ export type StatSection = {
 export const statSections: StatSection[] = [
   {
     id: "sacerdotes",
-    titulo: "1. Sacerdotes en la parroquia",
+    titulo: "1. Sacerdotes en la parroquia (seleccione A o B)",
     items: [
-      { key: "sac_diocesanos", label: "Incardinados en la diócesis", sub: true, grupo: "Diocesanos" },
+      { key: "sac_diocesanos", label: "A) Diocesanos" },
       { key: "sac_fidei_donum", label: "Incardinados en otras diócesis (Fidei Donum)", sub: true },
+      { key: "sac_religiosos", label: "B) Religiosos" },
+      { key: "frailes_no_sacerdotes", label: "Frailes no sacerdotes", sub: true },
     ],
-    total: ["sac_diocesanos", "sac_fidei_donum"],
+    total: ["sac_diocesanos", "sac_religiosos"],
   },
   {
     id: "diaconos",
