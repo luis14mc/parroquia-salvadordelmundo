@@ -16,11 +16,11 @@
     "orden": 2
   },
   {
-    "id": "colaborador",
-    "nombre": "P. Lenin Cruz",
-    "cargo": "Colaborador",
-    "descripcion": "Apoyando la pastoral y los servicios litúrgicos de nuestra comunidad.",
-    "imagen": "/img/institucionales/padre-lenin.webp",
+    "id": "vicario-marlon",
+    "nombre": "P. Marlon Yanuario Díaz",
+    "cargo": "Vicario",
+    "descripcion": "Acompañando el caminar espiritual de nuestros fieles y sectores.",
+    "imagen": "/img/institucionales/padre-marlon.webp",
     "orden": 3
   }
 ]
