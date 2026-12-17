@@ -20,13 +20,10 @@ export const statSections: StatSection[] = [
     id: "sacerdotes",
     titulo: "1. Sacerdotes en la parroquia",
     items: [
-      { key: "sac_diocesanos", label: "Incardinados en la diócesis", sub: true, grupo: "A) Diocesanos" },
+      { key: "sac_diocesanos", label: "Incardinados en la diócesis", sub: true, grupo: "Diocesanos" },
       { key: "sac_fidei_donum", label: "Incardinados en otras diócesis (Fidei Donum)", sub: true },
-      { key: "sac_religiosos", label: "B) Religiosos" },
-      { key: "frailes_no_sacerdotes", label: "Frailes no sacerdotes", sub: true },
     ],
-    // Sacerdotes = diocesanos (de aquí + Fidei Donum) + religiosos. Los frailes no sacerdotes no suman.
-    total: ["sac_diocesanos", "sac_fidei_donum", "sac_religiosos"],
+    total: ["sac_diocesanos", "sac_fidei_donum"],
   },
   {
     id: "diaconos",
