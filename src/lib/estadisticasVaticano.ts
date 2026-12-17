@@ -6,7 +6,7 @@ import { z } from "zod";
  * y se suma por año en el panel administrativo.
  */
 
-export type StatItem = { key: string; label: string; sub?: boolean };
+export type StatItem = { key: string; label: string; sub?: boolean; /** Subtítulo sin casilla que se muestra antes de este campo. */ grupo?: string };
 export type StatSection = {
   id: string;
   titulo: string;
@@ -20,12 +20,13 @@ export const statSections: StatSection[] = [
     id: "sacerdotes",
     titulo: "1. Sacerdotes en la parroquia",
     items: [
-      { key: "sac_diocesanos", label: "A) Diocesanos" },
+      { key: "sac_diocesanos", label: "Incardinados en la diócesis", sub: true, grupo: "A) Diocesanos" },
       { key: "sac_fidei_donum", label: "Incardinados en otras diócesis (Fidei Donum)", sub: true },
       { key: "sac_religiosos", label: "B) Religiosos" },
       { key: "frailes_no_sacerdotes", label: "Frailes no sacerdotes", sub: true },
     ],
-    total: ["sac_diocesanos", "sac_religiosos"],
+    // Sacerdotes = diocesanos (de aquí + Fidei Donum) + religiosos. Los frailes no sacerdotes no suman.
+    total: ["sac_diocesanos", "sac_fidei_donum", "sac_religiosos"],
   },
   {
     id: "diaconos",
@@ -94,8 +95,16 @@ export const statSections: StatSection[] = [
 
 export const statKeys = statSections.flatMap((s) => s.items.map((i) => i.key));
 
+/** Etiqueta de columna (Excel, errores): incluye el subtítulo del grupo si lo hay. */
 export const statLabels: Record<string, string> = Object.fromEntries(
-  statSections.flatMap((s) => s.items.map((i) => [i.key, i.label])),
+  statSections.flatMap((s) => {
+    let grupo = "";
+    return s.items.map((i) => {
+      if (i.grupo) grupo = i.grupo.replace(/^[A-Z]\)\s*/, "");
+      else if (!i.sub) grupo = "";
+      return [i.key, i.sub && grupo ? `${grupo}: ${i.label}` : i.label];
+    });
+  }),
 );
 
 /** Año que se reporta por defecto: hasta marzo se reporta el año anterior. */
@@ -160,8 +169,6 @@ export function softWarnings(d: {
   const w: string[] = [];
   const pctSum = d.pct_catolicos + d.pct_no_catolicos;
   if (pctSum && Math.abs(pctSum - 100) > 0.5) w.push(`Católicos + no católicos suman ${+pctSum.toFixed(1)}%, no 100%.`);
-  if (d.datos.sac_fidei_donum > d.datos.sac_diocesanos)
-    w.push("Hay más sacerdotes Fidei Donum que diocesanos (normalmente son parte de los diocesanos).");
   if (!d.poblacion) w.push("No indicó la población de la parroquia.");
   if (statKeys.every((k) => !d.datos[k])) w.push("Todos los números están en cero.");
   const bau = d.datos.bau_0_1 + d.datos.bau_1_7 + d.datos.bau_mayor_7;

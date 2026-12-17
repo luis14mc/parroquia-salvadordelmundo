@@ -106,12 +106,15 @@ const label = 'mb-2 block font-label text-xs font-bold uppercase tracking-wider 
             <h2 class="font-display text-lg font-bold text-primary mb-3">{s.titulo}</h2>
             <div class="divide-y divide-dashed divide-outline-variant/50">
               {s.items.map((i) => (
+                <>
+                {i.grupo && <p class="pt-3 pb-1 font-body text-sm font-semibold text-on-surface">{i.grupo}</p>}
                 <div class="flex items-center justify-between gap-4 py-3">
                   <label for={i.key} class={`font-body text-sm break-words ${i.sub ? 'pl-4 text-on-surface-variant' : 'text-on-surface'}`}>
                     {i.sub ? '• ' : ''}{i.label}
                   </label>
                   <input id={i.key} name={i.key} data-stat type="number" min="0" step="1" inputmode="numeric" placeholder="0" class={numInput} />
                 </div>
+                </>
               ))}
             </div>
             {s.total && (
@@ -272,7 +275,10 @@ const label = 'mb-2 block font-label text-xs font-bold uppercase tracking-wider 
       + row('Población', d.poblacion.toLocaleString('es-HN')) + row('Católicos / No católicos', `${d.pct_catolicos}% / ${d.pct_no_catolicos}%`);
     for (const s of statSections) {
       h += `<tr><td colspan="2" class="pt-5 pb-1 font-display font-bold text-primary">${esc(s.titulo)}</td></tr>`;
-      for (const i of s.items) h += row(`${i.sub ? '&nbsp;&nbsp;• ' : ''}${esc(i.label)}`, d.datos[i.key]);
+      for (const i of s.items) {
+        if (i.grupo) h += `<tr><td colspan="2" class="pt-2 font-semibold">${esc(i.grupo)}</td></tr>`;
+        h += row(`${i.sub ? '&nbsp;&nbsp;• ' : ''}${esc(i.label)}`, d.datos[i.key]);
+      }
       if (s.total) h += row('TOTAL', s.total.reduce((a, k) => a + d.datos[k], 0), 'font-bold text-primary');
     }
     document.getElementById('review-body')!.innerHTML = h;

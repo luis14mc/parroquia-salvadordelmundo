@@ -90,7 +90,7 @@ const anio = defaultReportYear();
 </Layout>
 
 <script>
-  type Item = { key: string; label: string; sub?: boolean; valor: number };
+  type Item = { key: string; label: string; sub?: boolean; grupo?: string; valor: number };
   type Seccion = { id: string; titulo: string; items: Item[]; total: number | null };
   type Row = { id: string; parish_name: string; responsible_name: string; contact_phone: string | null; population: number; pct_catholic: string; data: Record<string, number>; submissions: number; created_at?: string; updated_at: string };
   type Stats = { ok: boolean; error?: string; anio: number; anios: number[]; parroquias: number; poblacion: number; pctCatolicosPonderado: number | null; secciones: Seccion[]; rows: Row[] };
@@ -136,7 +136,7 @@ const anio = defaultReportYear();
       const bars = s.items.length > 1;
       return `<article class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6">
         <h3 class="font-display text-lg font-bold text-primary mb-4">${esc(s.titulo)}</h3>
-        <div class="space-y-3">${s.items.map((i) => `
+        <div class="space-y-3">${s.items.map((i) => `${i.grupo ? `<p class="font-body text-sm font-semibold text-on-surface">${esc(i.grupo)}</p>` : ''}
           <div>
             <div class="flex justify-between gap-3 font-body text-sm ${i.sub ? 'pl-4 text-on-surface-variant' : 'text-on-surface'}"><span class="break-words">${esc(i.label)}</span><span class="tabular-nums font-bold">${fmt(i.valor)}</span></div>
             ${bars ? `<div class="mt-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full ${i.sub ? 'bg-secondary/60' : 'bg-secondary'}" style="width:${(i.valor / max) * 100}%"></div></div>` : ''}

@@ -44,7 +44,10 @@ export const GET: APIRoute = async ({ url }) => {
       const h = res.addRow([s.titulo.toUpperCase()]);
       h.font = { bold: true, color: { argb: "FF26348B" } };
       h.fill = SECTION_FILL;
-      for (const i of s.items) res.addRow([`${i.sub ? "     • " : ""}${i.label}`, i.valor]);
+      for (const i of s.items) {
+        if (i.grupo) res.addRow([i.grupo]).font = { bold: true };
+        res.addRow([`${i.sub ? "     • " : ""}${i.label}`, i.valor]);
+      }
       if (s.total !== null) res.addRow(["TOTAL", s.total]).font = { bold: true };
     }
     res.eachRow((r, n) => { if (n >= 4) r.eachCell((c) => (c.border = BORDER)); });
